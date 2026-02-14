@@ -1,0 +1,85 @@
+server:
+  error:
+    include-message: never
+    include-stacktrace: never
+    include-binding-errors: never
+
+spring:
+  application:
+    name: "gatewayserver"
+  config:
+    import: "optional:configserver:http://localhost:8071/"
+  cloud:
+    gateway:
+      server:
+        webflux:
+          httpclient:
+            connect-timeout: 1000
+            response-timeout: 10s
+          discovery:
+            locator:
+              enabled: false
+              lower-case-service-id: true
+  data:
+    redis:
+      connect-timeout: 2s
+      host: localhost
+      port: 6379
+      timeout: 1s
+  security:
+    oauth2:
+      resourceserver:
+        jwt:
+          jwk-set-uri: "http://keycloak:8080/realms/master/protocol/openid-connect/certs"
+
+management:
+  endpoints:
+    web:
+      exposure:
+        include: "*"
+  endpoint:
+    shutdown:
+      access: unrestricted
+    gateway:
+      access: unrestricted
+  info:
+    env:
+      enabled: true
+  metrics:
+    tags:
+      application: ${spring.application.name}
+
+info:
+  app:
+    name: "gatewayserver"
+    description: "Kaer Bank Gateway Server Application"
+    version: "1.0.0"
+
+logging:
+  level:
+    org:
+      example:
+        gatewayserver: DEBUG
+  pattern:
+    level: "%5p [${spring.application.name},%X{trace_id},%X{span_id}]"
+
+resilience4j.circuitbreaker:
+  configs:
+    default:
+      slidingWindowSize: 10
+      # Кол-во последних запросов, по которым считается процент ошибок.
+      # Когда накоплено 10 запросов — проверяется failureRateThreshold.
+      # Если процент ошибок >= threshold, breaker переходит в состояние OPEN.
+
+      permittedNumberOfCallsInHalfOpenState: 2
+      # Кол-во разрешённых запросов в состоянии HALF_OPEN.
+      # Если они проходят успешно — breaker закрывается (CLOSED).
+      # Если есть ошибки — снова уходит в OPEN.
+
+      failureRateThreshold: 50
+      # Порог процента ошибок (в %), при превышении которого breaker открывается (OPEN).
+      # Например, 5 ошибок из 10 = 50% — сработает.
+
+      waitDurationInOpenState: 10000
+      # Время ожидания (в миллисекундах) в состоянии OPEN,
+      # после которого breaker перейдёт в HALF_OPEN и пустит ограниченное кол-во запросов.
